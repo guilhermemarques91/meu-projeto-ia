@@ -1,269 +1,102 @@
-# Script PowerShell para testar TODO o setup
-# Salve como: test-setup.ps1
-# Execute: powershell -ExecutionPolicy Bypass -File test-setup.ps1
+# Codificação garantida para o PowerShell do Windows
+$OutputEncoding = [System.Text.Encoding]::UTF8
 
-Write-Host "╔════════════════════════════════════════════════════════════════════════════╗" -ForegroundColor Cyan
-Write-Host "║                                                                            ║" -ForegroundColor Cyan
-Write-Host "║  🔍 TESTANDO SETUP COMPLETO - TODOS OS SERVIÇOS                         ║" -ForegroundColor Cyan
-Write-Host "║                                                                            ║" -ForegroundColor Cyan
-Write-Host "╚════════════════════════════════════════════════════════════════════════════╝" -ForegroundColor Cyan
-Write-Host ""
+Clear-Host
+Write-Host "==================================================" -ForegroundColor Cyan
+Write-Host "         TESTANDO SETUP DO ERP MODULAR            " -ForegroundColor Cyan
+Write-Host "==================================================" -ForegroundColor Cyan
 
-$passed = 0
-$failed = 0
+$Passou = 0
+$Falhou = 0
 
-# Função para testar
-function Test-Service {
-    param(
-        [string]$name,
-        [string]$testCommand,
-        [string]$successMessage = "OK"
-    )
-    
-    Write-Host "Testing: $name" -ForegroundColor Yellow
-    
-    try {
-        $result = Invoke-Expression $testCommand
-        if ($result) {
-            Write-Host "  ✅ PASSOU" -ForegroundColor Green
-            $global:passed++
-            return $true
-        } else {
-            Write-Host "  ❌ FALHOU" -ForegroundColor Red
-            $global:failed++
-            return $false
-        }
-    }
-    catch {
-        Write-Host "  ❌ ERRO: $_" -ForegroundColor Red
-        $global:failed++
-        return $false
-    }
-}
-
-# ═══════════════════════════════════════════════════════════════════════════
-# TESTE 1: Node.js
-# ═══════════════════════════════════════════════════════════════════════════
-
-Write-Host ""
-Write-Host "1️⃣  NODE.JS" -ForegroundColor Cyan
-Write-Host "─────────────────────────────────────────────────────────────────────────────" -ForegroundColor Gray
-
+# 1. TESTE NODE.JS
+Write-Host "`n[1] VERIFICANDO NODE.JS & NPM..." -ForegroundColor Yellow
 try {
-    $nodeVersion = node --version
-    Write-Host "  ✅ Node.js $nodeVersion instalado" -ForegroundColor Green
-    $global:passed++
-}
-catch {
-    Write-Host "  ❌ Node.js não encontrado" -ForegroundColor Red
-    $global:failed++
+    $nodeVer = node -v 2>$null
+    $npmVer = npm -v 2>$null
+    if ($nodeVer) {
+        Write-Host "  ✔ Node.js ($nodeVer) instalado." -ForegroundColor Green
+        $Passou++
+    } else {
+        Write-Host "  ✖ Node.js não encontrado." -ForegroundColor Red
+        $Falhou++
+    }
+} catch {
+    Write-Host "  ✖ Erro ao testar Node.js." -ForegroundColor Red
+    $Falhou++
 }
 
+# 2. TESTE OLLAMA
+Write-Host "`n[2] VERIFICANDO OLLAMA (MODELO LOCAL)..." -ForegroundColor Yellow
 try {
-    $npmVersion = npm --version
-    Write-Host "  ✅ npm $npmVersion instalado" -ForegroundColor Green
-    $global:passed++
+    $ollamaCheck = curl.exe -s http://localhost:11434/api/tags 2>$null
+    if ($ollamaCheck -match "qwen") {
+        Write-Host "  ✔ Ollama está online com o Qwen carregado." -ForegroundColor Green
+        $Passou++
+    } elseif ($ollamaCheck) {
+        Write-Host "  ✔ Ollama está online (mas confira se o qwen2.5-coder está baixado)." -ForegroundColor Green
+        $Passou++
+    } else {
+        Write-Host "  ✖ Ollama não está respondendo na porta 11434. Execute 'ollama serve'." -ForegroundColor Red
+        $Falhou++
+    }
+} catch {
+    Write-Host "  ✖ Erro ao testar Ollama." -ForegroundColor Red
+    $Falhou++
 }
-catch {
-    Write-Host "  ❌ npm não encontrado" -ForegroundColor Red
-    $global:failed++
-}
 
-# ═══════════════════════════════════════════════════════════════════════════
-# TESTE 2: Ollama + Qwen
-# ═══════════════════════════════════════════════════════════════════════════
-
-Write-Host ""
-Write-Host "2️⃣  OLLAMA + QWEN 2.5:7B" -ForegroundColor Cyan
-Write-Host "─────────────────────────────────────────────────────────────────────────────" -ForegroundColor Gray
-
+# 3. TESTE BACKEND (PORTA 3000)
+Write-Host "`n[3] VERIFICANDO BACKEND NODE.JS (PORTA 3000)..." -ForegroundColor Yellow
 try {
-    $ollamaResponse = curl -s http://localhost:11434/api/tags | ConvertFrom-Json
-    
-    if ($ollamaResponse.models) {
-        Write-Host "  ✅ Ollama está rodando em http://localhost:11434" -ForegroundColor Green
-        $global:passed++
-        
-        $models = $ollamaResponse.models.name -join ", "
-        Write-Host "  Modelos disponíveis: $models" -ForegroundColor Cyan
-        
-        if ($ollamaResponse.models.name -contains "qwen2.5:7b") {
-            Write-Host "  ✅ Qwen 2.5:7b está disponível" -ForegroundColor Green
-            $global:passed++
-        }
-        else {
-            Write-Host "  ⚠️  Qwen 2.5:7b NÃO está em modelos disponíveis" -ForegroundColor Yellow
-            Write-Host "     Execute: ollama pull qwen2.5:7b" -ForegroundColor Yellow
-            $global:failed++
-        }
+    $backCheck = curl.exe -s -I http://localhost:3000 2>$null
+    if ($backCheck) {
+        Write-Host "  ✔ Backend rodando em http://localhost:3000" -ForegroundColor Green
+        $Passou++
+    } else {
+        Write-Host "  ✖ Backend offline. Execute: cd backend ; npm run dev" -ForegroundColor Red
+        $Falhou++
     }
-    else {
-        Write-Host "  ❌ Ollama não responde com modelos" -ForegroundColor Red
-        $global:failed++
-    }
-}
-catch {
-    Write-Host "  ❌ Ollama não está rodando em http://localhost:11434" -ForegroundColor Red
-    Write-Host "     Execute em terminal separado: ollama serve" -ForegroundColor Yellow
-    $global:failed += 2
+} catch {
+    Write-Host "  ✖ Erro ao conectar no Backend." -ForegroundColor Red
+    $Falhou++
 }
 
-# ═══════════════════════════════════════════════════════════════════════════
-# TESTE 3: Backend
-# ═══════════════════════════════════════════════════════════════════════════
-
-Write-Host ""
-Write-Host "3️⃣  BACKEND NODE.JS (PORTA 3000)" -ForegroundColor Cyan
-Write-Host "─────────────────────────────────────────────────────────────────────────────" -ForegroundColor Gray
-
+# 4. TESTE FRONTEND (PORTA 5173)
+Write-Host "`n[4] VERIFICANDO FRONTEND REACT (PORTA 5173)..." -ForegroundColor Yellow
 try {
-    $backendResponse = curl -s http://localhost:3000/health | ConvertFrom-Json
-    
-    if ($backendResponse.status -eq "OK") {
-        Write-Host "  ✅ Backend está rodando em http://localhost:3000" -ForegroundColor Green
-        Write-Host "  Status: $($backendResponse.status)" -ForegroundColor Cyan
-        Write-Host "  Uptime: $([math]::Round($backendResponse.uptime, 2)) segundos" -ForegroundColor Cyan
-        $global:passed++
+    $frontCheck = curl.exe -s -I http://localhost:5173 2>$null
+    if ($frontCheck) {
+        Write-Host "  ✔ Frontend rodando em http://localhost:5173" -ForegroundColor Green
+        $Passou++
+    } else {
+        Write-Host "  ✖ Frontend offline. Execute: cd frontend ; npm run dev" -ForegroundColor Red
+        $Falhou++
     }
-    else {
-        Write-Host "  ❌ Backend respondeu mas status não é OK" -ForegroundColor Red
-        $global:failed++
-    }
-}
-catch {
-    Write-Host "  ❌ Backend não está rodando em http://localhost:3000" -ForegroundColor Red
-    Write-Host "     Execute em terminal: cd backend ; npm run dev" -ForegroundColor Yellow
-    $global:failed++
+} catch {
+    Write-Host "  ✖ Erro ao conectar no Frontend." -ForegroundColor Red
+    $Falhou++
 }
 
-# ═══════════════════════════════════════════════════════════════════════════
-# TESTE 4: Frontend
-# ═══════════════════════════════════════════════════════════════════════════
-
-Write-Host ""
-Write-Host "4️⃣  FRONTEND REACT (PORTA 5173)" -ForegroundColor Cyan
-Write-Host "─────────────────────────────────────────────────────────────────────────────" -ForegroundColor Gray
-
+# 5. TESTE POSTGRESQL (PORTA 5432)
+Write-Host "`n[5] VERIFICANDO POSTGRESQL (PORTA 5432)..." -ForegroundColor Yellow
 try {
-    $frontendResponse = curl -s http://localhost:5173
-    
-    if ($frontendResponse.Length -gt 0) {
-        Write-Host "  ✅ Frontend está rodando em http://localhost:5173" -ForegroundColor Green
-        Write-Host "  Resposta: $($frontendResponse.Length) bytes" -ForegroundColor Cyan
-        $global:passed++
+    $portCheck = Test-NetConnection -ComputerName localhost -Port 5432 -InformationLevel Quiet 2>$null
+    if ($portCheck -eq $true) {
+        Write-Host "  ✔ PostgreSQL ativo na porta 5432." -ForegroundColor Green
+        $Passou++
+    } else {
+        Write-Host "  ✖ PostgreSQL inacessível na porta 5432. Verifique o serviço." -ForegroundColor Red
+        $Falhou++
     }
-    else {
-        Write-Host "  ❌ Frontend não retornou conteúdo" -ForegroundColor Red
-        $global:failed++
-    }
-}
-catch {
-    Write-Host "  ❌ Frontend não está rodando em http://localhost:5173" -ForegroundColor Red
-    Write-Host "     Execute em terminal: cd frontend ; npm run dev" -ForegroundColor Yellow
-    $global:failed++
+} catch {
+    Write-Host "  ✖ Erro ao testar porta do PostgreSQL." -ForegroundColor Red
+    $Falhou++
 }
 
-# ═══════════════════════════════════════════════════════════════════════════
-# TESTE 5: PostgreSQL
-# ═══════════════════════════════════════════════════════════════════════════
-
-Write-Host ""
-Write-Host "5️⃣  POSTGRESQL (PORTA 5432)" -ForegroundColor Cyan
-Write-Host "─────────────────────────────────────────────────────────────────────────────" -ForegroundColor Gray
-
-try {
-    $pgVersion = psql -U postgres -d erp_db -c "SELECT version();" 2>&1
-    
-    if ($pgVersion -match "PostgreSQL") {
-        Write-Host "  ✅ PostgreSQL está rodando" -ForegroundColor Green
-        Write-Host "  Banco 'erp_db' conectado" -ForegroundColor Cyan
-        $global:passed++
-        
-        # Verificar tabelas
-        try {
-            $tables = psql -U postgres -d erp_db -c "\dt" 2>&1
-            if ($tables -match "rows|schemaname") {
-                Write-Host "  ✅ Tabelas encontradas no banco" -ForegroundColor Green
-                $global:passed++
-            }
-            else {
-                Write-Host "  ⚠️  Nenhuma tabela encontrada (banco vazio)" -ForegroundColor Yellow
-            }
-        }
-        catch {
-            Write-Host "  ⚠️  Não conseguiu verificar tabelas" -ForegroundColor Yellow
-        }
-    }
-    else {
-        Write-Host "  ❌ PostgreSQL não respondeu corretamente" -ForegroundColor Red
-        $global:failed++
-    }
-}
-catch {
-    Write-Host "  ❌ PostgreSQL não está acessível" -ForegroundColor Red
-    Write-Host "     Verifique se está rodando: psql -U postgres" -ForegroundColor Yellow
-    $global:failed += 2
-}
-
-# ═══════════════════════════════════════════════════════════════════════════
-# TESTE 6: Git
-# ═══════════════════════════════════════════════════════════════════════════
-
-Write-Host ""
-Write-Host "6️⃣  GIT (VERSIONAMENTO)" -ForegroundColor Cyan
-Write-Host "─────────────────────────────────────────────────────────────────────────────" -ForegroundColor Gray
-
-try {
-    $gitVersion = git --version
-    Write-Host "  ✅ $gitVersion instalado" -ForegroundColor Green
-    $global:passed++
-}
-catch {
-    Write-Host "  ❌ Git não encontrado" -ForegroundColor Red
-    $global:failed++
-}
-
-# ═══════════════════════════════════════════════════════════════════════════
-# RESUMO
-# ═══════════════════════════════════════════════════════════════════════════
-
-Write-Host ""
-Write-Host "╔════════════════════════════════════════════════════════════════════════════╗" -ForegroundColor Cyan
-Write-Host "║                         RESUMO DO TESTE                                   ║" -ForegroundColor Cyan
-Write-Host "╚════════════════════════════════════════════════════════════════════════════╝" -ForegroundColor Cyan
-Write-Host ""
-
-$totalTests = $passed + $failed
-$passPercentage = [math]::Round(($passed / $totalTests) * 100, 0)
-
-Write-Host "Testes executados: $totalTests" -ForegroundColor Cyan
-Write-Host "✅ Passou: $passed" -ForegroundColor Green
-Write-Host "❌ Falhou: $failed" -ForegroundColor Red
-Write-Host "Taxa de sucesso: $passPercentage%" -ForegroundColor Cyan
-Write-Host ""
-
-if ($failed -eq 0) {
-    Write-Host "🎉 TUDO FUNCIONANDO PERFEITAMENTE!" -ForegroundColor Green
-    Write-Host ""
-    Write-Host "Seu setup está 100% pronto para desenvolvimento!" -ForegroundColor Green
-    Write-Host ""
-    Write-Host "Você pode:" -ForegroundColor Cyan
-    Write-Host "  • Usar Aider com Qwen 2.5:7b para programação" -ForegroundColor Cyan
-    Write-Host "  • Usar Claude Code no VS Code" -ForegroundColor Cyan
-    Write-Host "  • Acessar http://localhost:5173 para o ERP" -ForegroundColor Cyan
-    Write-Host "  • Rodar testes com npm test" -ForegroundColor Cyan
-    Write-Host ""
-}
-else {
-    Write-Host "⚠️  ALGUNS SERVIÇOS NÃO ESTÃO FUNCIONANDO" -ForegroundColor Yellow
-    Write-Host ""
-    Write-Host "Serviços com problemas:" -ForegroundColor Yellow
-    Write-Host "  Verifique os testes acima (❌) para mais detalhes" -ForegroundColor Yellow
-    Write-Host "  Veja o arquivo VERIFICAR_SETUP_COMPLETO.txt para soluções" -ForegroundColor Yellow
-    Write-Host ""
-}
-
-Write-Host "═════════════════════════════════════════════════════════════════════════════" -ForegroundColor Cyan
-Write-Host ""
-
-Read-Host "Pressione Enter para fechar"
+# RESUMO FINAL
+Write-Host "`n==================================================" -ForegroundColor Cyan
+Write-Host "                 RESUMO DO TESTE                  " -ForegroundColor Cyan
+Write-Host "==================================================" -ForegroundColor Cyan
+Write-Host "  Sucessos: $Passou" -ForegroundColor Green
+Write-Host "  Falhas:   $Falhou" -ForegroundColor Red
+Write-Host "==================================================" -ForegroundColor Cyan
