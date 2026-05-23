@@ -2,8 +2,19 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PurchaseOrderService from '../../services/purchaseOrder.service';
 import SupplierService from '../../services/supplier.service';
+import ProductService from '../../services/product.service';
 
-const ITEM_VAZIO = { description: '', quantity: '', unitPrice: '' };
+const ITEM_VAZIO = { productId: '', description: '', quantity: '', unitPrice: '' };
+
+// Os services do projeto não são consistentes: SupplierService.listar()
+// devolve o body `{ count, data }`; ProductService.listar() devolve a response
+// Axios cru (`.data` é o body). Esta função aceita os dois formatos.
+function extrairLista(res) {
+  if (Array.isArray(res)) return res;
+  if (Array.isArray(res?.data)) return res.data;
+  if (Array.isArray(res?.data?.data)) return res.data.data;
+  return [];
+}
 
 const ORDER_METHODS = [
   { value: '',                 label: 'Selecione a forma de pedido...' },
@@ -21,14 +32,32 @@ export default function ComprasForm() {
   const [form, setForm]       = useState({ supplierId: '', paymentTerms: '30 dias', notes: '', orderMethod: '' });
   const [itens, setItens]     = useState([{ ...ITEM_VAZIO }]);
   const [suppliers, setSuppliers] = useState([]);
+  const [produtos, setProdutos]   = useState([]);
+  const [loadingProdutos, setLoadingProdutos] = useState(false);
   const [loading, setLoading] = useState(false);
   const [erro, setErro]       = useState('');
 
   useEffect(() => {
     SupplierService.listar()
-      .then((res) => setSuppliers(res.data || []))
+      .then((res) => setSuppliers(extrairLista(res)))
       .catch(() => setErro('Erro ao carregar fornecedores.'));
   }, []);
+
+  // Carrega produtos do fornecedor selecionado. Ao trocar de fornecedor,
+  // limpa o vínculo product_id dos itens (mantém o que o usuário já digitou
+  // como texto livre — apenas reseta a seleção).
+  useEffect(() => {
+    if (!form.supplierId) {
+      setProdutos([]);
+      return;
+    }
+    setLoadingProdutos(true);
+    ProductService.listar({ supplierId: form.supplierId })
+      .then((res) => setProdutos(extrairLista(res)))
+      .catch(() => setProdutos([]))
+      .finally(() => setLoadingProdutos(false));
+    setItens((prev) => prev.map((it) => ({ ...it, productId: '' })));
+  }, [form.supplierId]);
 
   function handleForm(e) {
     setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
@@ -36,6 +65,20 @@ export default function ComprasForm() {
 
   function handleItem(idx, e) {
     setItens((prev) => prev.map((it, i) => i === idx ? { ...it, [e.target.name]: e.target.value } : it));
+  }
+
+  function handleSelectProduto(idx, productId) {
+    const prod = produtos.find((p) => p.id === productId);
+    setItens((prev) => prev.map((it, i) => {
+      if (i !== idx) return it;
+      if (!prod) return { ...it, productId: '' };
+      return {
+        ...it,
+        productId: prod.id,
+        description: prod.name,
+        unitPrice: prod.unit_price != null ? String(prod.unit_price) : it.unitPrice,
+      };
+    }));
   }
 
   function addItem() { setItens((prev) => [...prev, { ...ITEM_VAZIO }]); }
@@ -66,6 +109,7 @@ export default function ComprasForm() {
         notes:        form.notes,
         orderMethod:  form.orderMethod || null,
         items: itensValidos.map((it) => ({
+          ...(it.productId ? { productId: it.productId } : {}),
           description: it.description,
           quantity:    parseFloat(it.quantity),
           unitPrice:   parseFloat(it.unitPrice),
@@ -100,6 +144,20 @@ export default function ComprasForm() {
                   </option>
                 ))}
               </select>
+              {suppliers.length === 0 ? (
+                <small style={s.helper}>
+                  Nenhum fornecedor cadastrado.{' '}
+                  <a href="/fornecedores/novo" target="_blank" rel="noreferrer" style={s.link}>
+                    Cadastrar agora
+                  </a>
+                </small>
+              ) : (
+                <small style={s.helper}>
+                  <a href="/fornecedores" target="_blank" rel="noreferrer" style={s.link}>
+                    Gerenciar fornecedores
+                  </a>
+                </small>
+              )}
             </div>
             <div style={s.field}>
               <label style={s.label}>Condição de Pagamento</label>
@@ -147,26 +205,58 @@ export default function ComprasForm() {
             <button type="button" style={s.btnAdd} onClick={addItem}>+ Adicionar Item</button>
           </div>
 
-          <div style={s.itemHead}>
-            <span style={{ flex: 3 }}>Descrição</span>
-            <span style={{ flex: 1, textAlign: 'center' }}>Qtd</span>
-            <span style={{ flex: 1.5, textAlign: 'right' }}>Preço Unit.</span>
-            <span style={{ flex: 1.5, textAlign: 'right' }}>Subtotal</span>
-            <span style={{ flex: 0.5 }}></span>
-          </div>
+          {!form.supplierId && (
+            <div style={s.dicaBox}>Selecione um fornecedor para listar os produtos cadastrados.</div>
+          )}
+          {form.supplierId && !loadingProdutos && produtos.length === 0 && (
+            <div style={s.dicaBox}>
+              Nenhum produto cadastrado para este fornecedor. Você pode preencher a descrição manualmente.
+            </div>
+          )}
 
           {itens.map((item, idx) => (
-            <div key={idx} style={s.itemRow}>
-              <input style={{ ...s.input, flex: 3 }} name="description" value={item.description}
-                onChange={(e) => handleItem(idx, e)} placeholder="Descrição do produto" required />
-              <input style={{ ...s.input, flex: 1, textAlign: 'center' }} name="quantity" type="number"
-                min="0.01" step="0.01" value={item.quantity} onChange={(e) => handleItem(idx, e)} placeholder="0" />
-              <input style={{ ...s.input, flex: 1.5, textAlign: 'right' }} name="unitPrice" type="number"
-                min="0" step="0.01" value={item.unitPrice} onChange={(e) => handleItem(idx, e)} placeholder="0,00" />
-              <span style={{ flex: 1.5, textAlign: 'right', fontWeight: 600, alignSelf: 'center' }}>
-                R$ {calcSubtotal(item)}
-              </span>
-              <button type="button" style={s.btnRemItem} onClick={() => removeItem(idx)}>✕</button>
+            <div key={idx} style={s.itemBlock}>
+              <div style={s.itemRow}>
+                <div style={{ flex: 3, display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                  <select
+                    style={s.input}
+                    value={item.productId || ''}
+                    onChange={(e) => handleSelectProduto(idx, e.target.value)}
+                    disabled={!form.supplierId || loadingProdutos || produtos.length === 0}
+                  >
+                    <option value="">
+                      {!form.supplierId
+                        ? 'Selecione um fornecedor primeiro'
+                        : loadingProdutos
+                          ? 'Carregando produtos...'
+                          : produtos.length === 0
+                            ? 'Sem produtos — descreva manualmente'
+                            : 'Selecione um produto do catálogo'}
+                    </option>
+                    {produtos.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}{p.code ? ` (${p.code})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    style={s.input}
+                    name="description"
+                    value={item.description}
+                    onChange={(e) => handleItem(idx, e)}
+                    placeholder="Descrição (editável)"
+                    required
+                  />
+                </div>
+                <input style={{ ...s.input, flex: 1, textAlign: 'center' }} name="quantity" type="number"
+                  min="0.01" step="0.01" value={item.quantity} onChange={(e) => handleItem(idx, e)} placeholder="0" />
+                <input style={{ ...s.input, flex: 1.5, textAlign: 'right' }} name="unitPrice" type="number"
+                  min="0" step="0.01" value={item.unitPrice} onChange={(e) => handleItem(idx, e)} placeholder="0,00" />
+                <span style={{ flex: 1.5, textAlign: 'right', fontWeight: 600, alignSelf: 'center' }}>
+                  R$ {calcSubtotal(item)}
+                </span>
+                <button type="button" style={s.btnRemItem} onClick={() => removeItem(idx)}>✕</button>
+              </div>
             </div>
           ))}
 
@@ -204,12 +294,14 @@ const s = {
   input:      { padding: '0.6rem 0.9rem', border: '1.5px solid #d1d5db', borderRadius: 7, fontSize: '0.9rem', outline: 'none', background: '#fff' },
   textarea:   { padding: '0.6rem 0.9rem', border: '1.5px solid #d1d5db', borderRadius: 7, fontSize: '0.9rem', resize: 'vertical', fontFamily: 'inherit' },
   dicaBox:    { marginTop: '0.75rem', background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: 8, padding: '0.65rem 1rem', fontSize: '0.82rem', color: '#0369a1' },
-  itemHead:   { display: 'flex', gap: '0.75rem', padding: '0.4rem 0', fontSize: '0.75rem', fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', marginBottom: '0.5rem' },
-  itemRow:    { display: 'flex', gap: '0.75rem', marginBottom: '0.5rem', alignItems: 'center' },
+  itemBlock:  { marginBottom: '0.75rem', paddingBottom: '0.5rem', borderBottom: '1px dashed #e5e7eb' },
+  itemRow:    { display: 'flex', gap: '0.75rem', alignItems: 'flex-start' },
   btnAdd:     { background: '#e0e7ff', color: '#3730a3', padding: '0.4rem 0.9rem', borderRadius: 6, fontSize: '0.82rem', fontWeight: 600 },
   btnRemItem: { background: '#fee2e2', color: '#dc2626', padding: '0.3rem 0.6rem', borderRadius: 5, fontSize: '0.8rem', flex: '0 0 auto' },
   totalRow:   { display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', fontSize: '0.9rem', color: '#374151' },
   erro:       { background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', borderRadius: 6, padding: '0.7rem 1rem', marginBottom: '1rem' },
   btnCancelar:{ background: '#f3f4f6', color: '#374151', padding: '0.65rem 1.4rem', borderRadius: 8 },
   btnSalvar:  { background: '#1a1a2e', color: '#fff', padding: '0.65rem 1.8rem', borderRadius: 8 },
+  helper:     { fontSize: '0.78rem', color: '#6b7280', marginTop: '0.25rem' },
+  link:       { color: '#3730a3', fontWeight: 600, textDecoration: 'none' },
 };

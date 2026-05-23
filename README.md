@@ -2,17 +2,16 @@
 
 ## 📌 COMECE AQUI
 
-### 1. **GUIA_RAPIDO.md** ⚡ (5 MIN)
-   - Instalação rápida em 5 minutos
-   - Como rodar sem Docker
-   - Comandos mais usados
-   - Troubleshooting rápido
-   - **LEIA PRIMEIRO SE ESTÁ COM PRESSA**
+### 1. **SETUP_WINDOWS.md** ⚡ (PRINCIPAL)
+   - Instalação passo a passo no Windows 11
+   - Setup nativo de PostgreSQL e Redis (sem Docker)
+   - Configuração de Node.js, Ollama e `backend/.env`
+   - Comandos mais usados e troubleshooting
+   - **LEIA PRIMEIRO**
 
-### 2. **ERP_Planejamento_Completo.docx** 📖 (PRINCIPAL)
+### 2. **ERP_Planejamento_Completo.docx** 📖
    - Visão geral do projeto
    - Arquitetura técnica completa
-   - Cronograma de 26 semanas
    - Tarefas detalhadas por fase
    - Estratégia de testes (Pirâmide de Testes)
    - Exemplos de testes unitários
@@ -22,40 +21,31 @@
    - Todos os comandos de execução
    - Checklist antes de deployar
 
-### 3. **GUIA_INSTALACAO.md** 📚 (DETALHADO)
-   - Instalação passo a passo
+### 3. **CLAUDE.md** 📚 (DETALHADO)
+   - Arquitetura e padrões do código
    - Requisitos do sistema
-   - Setup banco de dados (Docker e Local)
+   - Setup do banco de dados
    - Como rodar Backend e Frontend
    - Como executar todos os tipos de testes
    - Verificação de qualidade de código
-   - Documentação de API
    - Troubleshooting detalhado
-   - Schema básico do banco de dados
 
 ---
 
 ## 🔧 ARQUIVOS DE CONFIGURAÇÃO
 
-### **docker-compose.yml**
-- Orquestra 4 serviços:
-  - PostgreSQL (Banco de dados)
-  - Backend (Express na porta 3000)
-  - Frontend (React na porta 5173)
-  - pgAdmin (Gerenciador de BD na porta 5050)
-- Copie para a raiz do seu projeto
+### **start.ps1**
+- Script único de inicialização (PowerShell)
+- Verifica os serviços nativos PostgreSQL e Redis do Windows
+- Sobe Ollama, backend e frontend
+- `.\start.ps1 -Setup` na primeira vez; `.\start.ps1 -Stop` para encerrar
 
-### **.env.example**
+### **backend/.env.example**
 - Template de variáveis de ambiente
-- Incluindo: DB, JWT, SEFAZ, AWS, Redis
+- Incluindo: DB, JWT, Redis, CORS, Ollama
 - Copie para `backend/.env` e preencha
 
-### **Dockerfile.backend**
-- Imagem Docker para o Backend
-- Health checks inclusos
-- Pronto para produção
-
-### **package.backend.json**
+### **backend/package.json**
 - Todas as dependências necessárias
 - Scripts npm para testes, lint, etc
 - Versões pinadas e seguras
@@ -104,34 +94,30 @@
 
 ## 🚀 PRIMEIROS PASSOS
 
-### Opção 1: Com Docker (RECOMENDADO)
-```bash
-1. docker-compose up
-2. Aguarde 10 segundos
-3. Abra http://localhost:5173
-4. Pronto!
+Pré-requisito: PostgreSQL e Redis instalados como serviços nativos do
+Windows. Veja **SETUP_WINDOWS.md** para a instalação detalhada.
+
+### Opção 1: Script único (RECOMENDADO)
+```powershell
+.\start.ps1 -Setup    # primeira vez: verifica serviços, migra e semeia
+.\start.ps1           # uso normal
 ```
-⏱️ **5 minutos**
+Abre http://localhost:5173 automaticamente.
 
-### Opção 2: Sem Docker
-```bash
-Terminal 1: Backend
-  cd backend
-  npm install
-  npm run db:migrate
-  npm run db:seed
-  npm run dev
+### Opção 2: Manual
+```powershell
+# Terminal 1: Backend
+cd backend
+npm install
+npm run db:migrate
+npm run db:seed
+npm run dev
 
-Terminal 2: Frontend
-  cd frontend
-  npm install
-  npm run dev
-
-Terminal 3: PostgreSQL (local)
-  # Já deve estar instalado
-  psql -U postgres -d erp_db
+# Terminal 2: Frontend
+cd frontend
+npm install
+npm run dev
 ```
-⏱️ **10 minutos**
 
 ---
 
@@ -159,19 +145,15 @@ erp-system/
 │   │   ├── components/
 │   │   ├── pages/
 │   │   ├── services/
-│   │   └── App.js
+│   │   └── App.jsx
 │   └── package.json
-│
-├── mobile/
-│   └── (React Native para app garçom)
 │
 ├── database/
 │   ├── migrations/
 │   ├── seeds/
 │   └── schema.sql
 │
-├── docker-compose.yml
-├── .env.example
+├── start.ps1
 └── docs/
     ├── API.md
     ├── SETUP.md
@@ -183,24 +165,22 @@ erp-system/
 ## 🔄 FLUXO DE DESENVOLVIMENTO
 
 ### Dia 1: Setup
-- [ ] Ler GUIA_RAPIDO.md
-- [ ] Executar docker-compose up
+- [ ] Ler SETUP_WINDOWS.md
+- [ ] Executar `.\start.ps1 -Setup`
 - [ ] Acessar http://localhost:5173
 - [ ] Verificar todos os serviços rodando
 
 ### Dia 2: Conhecer a Arquitetura
 - [ ] Ler ERP_Planejamento_Completo.docx (Seções 1-3)
-- [ ] Entender o cronograma (Seção 4)
+- [ ] Ler CLAUDE.md (arquitetura e padrões)
 - [ ] Explorar os exemplos de teste
 
 ### Dia 3: Começar Desenvolvimento
-- [ ] Ler GUIA_INSTALACAO.md
 - [ ] Rodar testes: `npm test`
 - [ ] Criar primeiro teste: copie auth.service.test.js
 - [ ] Entender estrutura de testes
 
-### Semanas Seguintes
-- [ ] Seguir cronograma de 26 semanas
+### Em Andamento
 - [ ] Desenvolver módulo por módulo
 - [ ] Sempre escrever testes antes de código (TDD)
 - [ ] Manter cobertura >= 80%
@@ -261,67 +241,54 @@ npm run test:coverage  # Cobertura
 
 ---
 
-## 📱 MÓDULOS DO ERP
+## 📦 MÓDULOS DO ERP
+
+> **Cronograma em revisão.** A ordem e o sequenciamento de entregas dos
+> módulos estão sendo reavaliados — esta lista reflete apenas o escopo
+> previsto, não prazos.
 
 ### Backend (Node.js + Express)
-1. **Autenticação** (JWT + Passport) - Semanas 3-4
-2. **Compras** - Semana 5
-3. **Estoque** - Semana 6
-4. **Cardápio** - Semana 7
-5. **Vendas/PDV** - Semanas 8-9
-6. **Financeiro** - Semana 10
+1. **Autenticação** (JWT + refresh tokens)
+2. **Compras**
+3. **Estoque**
+4. **Cardápio**
+5. **Vendas/PDV**
+6. **Financeiro**
 7. **Relatórios** - Integrado em cada módulo
 
 ### Frontend (React + Vite)
-1. **Login** - Semana 11
-2. **Dashboard** - Semana 12
-3. **PDV** - Semana 13
-4. **Estoque** - Semana 14
-5. **Cardápio** - Semana 15
-6. **Relatórios** - Semana 16
-
-### Mobile (React Native)
-1. **App Garçom** - Semanas 17-20
-   - Pedidos de mesas
-   - Sincronização offline
-   - Notificações push
-
-### Fiscal (Sefaz)
-1. **NF-e** - Semanas 21-24
-2. **Cálculo de Impostos**
-3. **Integração Sefaz**
+1. **Login**
+2. **Dashboard**
+3. **PDV**
+4. **Estoque**
+5. **Cardápio**
+6. **Relatórios**
 
 ---
 
 ## 🎯 PRÓXIMAS AÇÕES
 
 ### IMEDIATAMENTE
-1. Ler **GUIA_RAPIDO.md** (5 min)
-2. Executar `docker-compose up` (5 min)
-3. Acessar http://localhost:5173 (1 min)
+1. Ler **SETUP_WINDOWS.md**
+2. Executar `.\start.ps1 -Setup`
+3. Acessar http://localhost:5173
 
 ### HOJE
-4. Ler **ERP_Planejamento_Completo.docx** (1 hora)
+4. Ler **ERP_Planejamento_Completo.docx**
 5. Explorar código backend
-6. Rodar `npm test` (5 min)
+6. Rodar `npm test`
 
-### ESTA SEMANA
-7. Ler **GUIA_INSTALACAO.md** completamente
+### EM SEGUIDA
+7. Ler **CLAUDE.md** completamente
 8. Criar seu primeiro teste unitário
 9. Entender estrutura de pastas
-10. Planejar primeira tarefa da Fase 1
-
-### ESTE MÊS
-11. Concluir Fase 1 (Setup + Infraestrutura)
-12. Concluir Fase 2 (Autenticação)
-13. Iniciar Fase 3 (Módulos)
 
 ---
 
 ## 📞 DÚVIDAS FREQUENTES
 
 **P: Como começo do zero?**
-A: Leia GUIA_RAPIDO.md e execute `docker-compose up`
+A: Leia SETUP_WINDOWS.md e execute `.\start.ps1 -Setup`
 
 **P: Preciso ter experiência em programação?**
 A: Sim, este é um projeto profissional. A documentação assume conhecimento de:
@@ -333,9 +300,6 @@ A: Sim, este é um projeto profissional. A documentação assume conhecimento de
 **P: Posso usar outra tecnologia?**
 A: Este planejamento usa Node.js + React. Você pode adaptar, mas os exemplos de testes estão prontos.
 
-**P: Quanto tempo leva?**
-A: 26 semanas (6 meses) trabalhando 40h/semana. Ajuste conforme equipe.
-
 **P: E testes? São realmente necessários?**
 A: SIM! Os exemplos mostram como fazer. Teste = menos bugs em produção.
 
@@ -343,14 +307,14 @@ A: SIM! Os exemplos mostram como fazer. Teste = menos bugs em produção.
 
 ## 📄 RESUMO DOS DOCUMENTOS
 
-| Arquivo | Tipo | Tempo | Descrição |
-|---------|------|-------|-----------|
-| GUIA_RAPIDO.md | Markdown | 5 min | Começo rápido |
-| ERP_Planejamento_Completo.docx | Word | 2 horas | Tudo em detalhes |
-| GUIA_INSTALACAO.md | Markdown | 30 min | Passo a passo |
-| docker-compose.yml | Config | - | 4 serviços prontos |
-| .env.example | Config | - | Variáveis necessárias |
-| auth.service.test.js | Código | - | Teste unitário exemplo |
-| auth.api.integration.test.js | Código | - | Teste integração exemplo |
+| Arquivo | Tipo | Descrição |
+|---------|------|-----------|
+| SETUP_WINDOWS.md | Markdown | Instalação passo a passo no Windows |
+| ERP_Planejamento_Completo.docx | Word | Planejamento em detalhes |
+| CLAUDE.md | Markdown | Arquitetura e padrões do código |
+| start.ps1 | PowerShell | Script único de inicialização |
+| backend/.env.example | Config | Variáveis de ambiente necessárias |
+| auth.service.test.js | Código | Teste unitário exemplo |
+| auth.api.integration.test.js | Código | Teste integração exemplo |
 
 

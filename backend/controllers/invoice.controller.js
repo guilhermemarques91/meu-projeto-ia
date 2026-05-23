@@ -30,7 +30,7 @@ async function getInvoiceById(req, res, next) {
 
 async function confirmarNfe(req, res, next) {
   try {
-    const inv = await invoiceService.confirmarNfe(req.params.id);
+    const inv = await invoiceService.confirmarNfe(req.params.id, req.user.id);
     res.json({ data: inv });
   } catch (err) { next(err); }
 }

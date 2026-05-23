@@ -2,6 +2,7 @@ const { parseNfe }    = require('./nfe.service');
 const InvoiceModel    = require('../models/invoice.model');
 const SupplierModel   = require('../models/supplier.model');
 const ProductModel    = require('../models/product.model');
+const estoqueService  = require('./estoque.service');
 
 async function previewXml(xmlContent) {
   return parseNfe(xmlContent);
@@ -99,11 +100,15 @@ async function getInvoiceById(id) {
   return inv;
 }
 
-async function confirmarNfe(id) {
+async function confirmarNfe(id, userId) {
   const inv = await InvoiceModel.findById(id);
   if (!inv) throw Object.assign(new Error('Nota Fiscal não encontrada'), { status: 404 });
   if (inv.status !== 'pending') throw Object.assign(new Error('Apenas notas pendentes podem ser confirmadas'), { status: 400 });
-  return InvoiceModel.updateStatus(id, 'confirmed');
+  const confirmada = await InvoiceModel.updateStatus(id, 'confirmed');
+  // Confirmação dispara a entrada de estoque dos itens da NF-e (transação própria).
+  // Erros propagam — uma falha no estoque não pode passar despercebida.
+  await estoqueService.entradaNfe(id, userId);
+  return confirmada;
 }
 
 async function cancelarNfe(id) {

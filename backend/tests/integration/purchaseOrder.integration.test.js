@@ -13,9 +13,12 @@ const adminToken   = makeToken('admin');
 const gerenteToken = makeToken('gerente');
 const operToken    = makeToken('operador');
 
+// supplierId precisa ser um UUID válido — o createSchema (Joi) exige string().uuid().
+const SUPPLIER_UUID = '11111111-1111-1111-1111-111111111111';
+
 const mockPO = {
   id: 'po-uuid-1', po_number: 'PO-123', status: 'draft',
-  supplier_id: 'sup-1', subtotal: 100, total_amount: 110,
+  supplier_id: SUPPLIER_UUID, subtotal: 100, total_amount: 110,
   items: [{ id: 'item-1', description: 'Produto A', quantity: 2, unit_price: 50, subtotal: 100 }],
 };
 
@@ -28,7 +31,7 @@ describe('POST /api/purchase-orders', () => {
     const res = await request(app)
       .post('/api/purchase-orders')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ supplierId: 'sup-1', items: [{ description: 'Produto A', quantity: 2, unitPrice: 50 }] });
+      .send({ supplierId: SUPPLIER_UUID, items: [{ description: 'Produto A', quantity: 2, unitPrice: 50 }] });
 
     expect(res.status).toBe(201);
     expect(res.body.data.po_number).toBe('PO-123');
@@ -48,11 +51,13 @@ describe('POST /api/purchase-orders', () => {
   });
 
   test('retorna 400 se service lançar erro', async () => {
+    // items é opcional no schema; ao omiti-lo o body passa na validação Joi
+    // e o erro 400 vem do service (regra de negócio: mínimo 1 item).
     svc.createPurchaseOrder.mockRejectedValue(Object.assign(new Error('Mínimo 1 item obrigatório'), { status: 400 }));
     const res = await request(app)
       .post('/api/purchase-orders')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ supplierId: 'sup-1', items: [] });
+      .send({ supplierId: SUPPLIER_UUID });
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/item/i);
   });

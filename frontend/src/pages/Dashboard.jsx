@@ -5,6 +5,7 @@ import api from '../services/api';
 
 const MODULOS = [
   { icon: '🛒', label: 'Compras',       sub: 'Pedidos e fornecedores', rota: '/compras',           cor: '#3b82f6', bg: '#eff6ff' },
+  { icon: '🚚', label: 'Fornecedores',   sub: 'Cadastro e produtos',    rota: '/fornecedores',      cor: '#14b8a6', bg: '#f0fdfa' },
   { icon: '👥', label: 'Clientes/Forn.', sub: 'Cadastro fiscal e CRM',  rota: '/crm/clientes',      cor: '#0ea5e9', bg: '#f0f9ff' },
   { icon: '📦', label: 'Estoque',        sub: 'Produtos e entradas',    rota: '/estoque',           cor: '#10b981', bg: '#f0fdf4' },
   { icon: '🍽️', label: 'Cardápio',      sub: 'Itens e categorias',     rota: '/cardapio',          cor: '#f59e0b', bg: '#fffbeb' },

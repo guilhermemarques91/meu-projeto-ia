@@ -34,6 +34,7 @@ async function createPurchaseOrder(userId, data) {
     data.items.map((item) =>
       PurchaseOrderItemModel.create({
         purchaseOrderId: po.id,
+        productId:       item.productId || null,
         description:     item.description,
         quantity:        item.quantity,
         unitPrice:       item.unitPrice,
@@ -75,6 +76,7 @@ async function addItem(purchaseOrderId, itemData) {
 
   const item = await PurchaseOrderItemModel.create({
     purchaseOrderId,
+    productId:   itemData.productId || null,
     description: itemData.description,
     quantity:    itemData.quantity,
     unitPrice:   itemData.unitPrice,

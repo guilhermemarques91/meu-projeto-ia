@@ -15,6 +15,7 @@ const createSchema = Joi.object({
   orderMethod:  Joi.string().valid(...ORDER_METHODS).allow('', null).optional(),
   items:        Joi.array().items(
     Joi.object({
+      productId:   Joi.string().uuid().allow('', null).optional(),
       description: Joi.string().max(255).required(),
       quantity:    Joi.number().positive().required(),
       unitPrice:   Joi.number().min(0).required(),
@@ -29,6 +30,7 @@ const updateSchema = Joi.object({
 }).min(1);
 
 const itemSchema = Joi.object({
+  productId:   Joi.string().uuid().allow('', null).optional(),
   description: Joi.string().max(255).required(),
   quantity:    Joi.number().positive().required(),
   unitPrice:   Joi.number().min(0).required(),

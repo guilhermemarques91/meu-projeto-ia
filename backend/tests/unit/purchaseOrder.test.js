@@ -142,6 +142,45 @@ describe('removeItem', () => {
   });
 });
 
+// ── consultas ────────────────────────────────────────────────────────────────
+describe('getPurchaseOrders / getPurchaseOrderById', () => {
+  test('getPurchaseOrders retorna lista', async () => {
+    PurchaseOrderModel.findAll.mockResolvedValue([mockPO]);
+    await expect(svc.getPurchaseOrders({ status: 'draft' })).resolves.toEqual([mockPO]);
+  });
+
+  test('getPurchaseOrderById retorna PO existente', async () => {
+    PurchaseOrderModel.findById.mockResolvedValue(mockPO);
+    await expect(svc.getPurchaseOrderById('po-1')).resolves.toEqual(mockPO);
+  });
+
+  test('getPurchaseOrderById lança 404 para PO inexistente', async () => {
+    PurchaseOrderModel.findById.mockResolvedValue(null);
+    await expect(svc.getPurchaseOrderById('nao-existe')).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+// ── updatePurchaseOrder ──────────────────────────────────────────────────────
+describe('updatePurchaseOrder', () => {
+  test('atualiza PO em rascunho', async () => {
+    PurchaseOrderModel.findById.mockResolvedValue(mockPO);
+    PurchaseOrderModel.update.mockResolvedValue({ ...mockPO, notes: 'nova nota' });
+    const result = await svc.updatePurchaseOrder('po-1', { notes: 'nova nota' });
+    expect(result.notes).toBe('nova nota');
+  });
+
+  test('lança 404 para PO inexistente', async () => {
+    PurchaseOrderModel.findById.mockResolvedValue(null);
+    await expect(svc.updatePurchaseOrder('nao-existe', {})).rejects.toMatchObject({ status: 404 });
+  });
+
+  test('bloqueia edição quando status não é draft', async () => {
+    PurchaseOrderModel.findById.mockResolvedValue({ ...mockPO, status: 'confirmed' });
+    await expect(svc.updatePurchaseOrder('po-1', { notes: 'x' }))
+      .rejects.toMatchObject({ status: 400, message: 'Só é possível editar POs em rascunho' });
+  });
+});
+
 // ── transições ───────────────────────────────────────────────────────────────
 describe('transições de status', () => {
   test('sendPurchaseOrder de draft para sent', async () => {

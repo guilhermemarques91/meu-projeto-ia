@@ -1,11 +1,11 @@
 const pool = require('../config/database');
 
 const PurchaseOrderItemModel = {
-  async create({ purchaseOrderId, description, quantity, unitPrice }) {
+  async create({ purchaseOrderId, description, quantity, unitPrice, productId }) {
     const { rows } = await pool.query(
-      `INSERT INTO purchase_order_items (purchase_order_id, description, quantity, unit_price)
-       VALUES ($1,$2,$3,$4) RETURNING *`,
-      [purchaseOrderId, description, parseFloat(quantity), parseFloat(unitPrice)]
+      `INSERT INTO purchase_order_items (purchase_order_id, product_id, description, quantity, unit_price)
+       VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+      [purchaseOrderId, productId || null, description, parseFloat(quantity), parseFloat(unitPrice)]
     );
     return rows[0];
   },
